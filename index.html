@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Study Tracker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --p: #4834d4; --s: #00ce7c; --g: #f1c40f; }
+        body { font-family: sans-serif; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .box { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); text-align: center; width: 100%; max-width: 400px; margin-bottom: 20px; }
+        #timer { font-size: 3rem; font-weight: bold; margin: 15px 0; font-family: monospace; }
+        .controls button { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; color: white; font-weight: bold; margin: 5px; }
+        .start { background: var(--s); }
+        .stop { background: #ff4757; }
+        .reset { background: #95a5a6; }
+        .chart-box { background: white; padding: 15px; border-radius: 15px; width: 100%; max-width: 600px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        input { width: 40px; padding: 5px; text-align: center; border-radius: 5px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+    <h1>📚 Study Tracker</h1>
+
+    <div class="box">
+        <div style="margin-bottom: 10px;">Daily Goal: <input type="number" id="goalInput" value="2" onchange="updateGoal()"> hrs</div>
+        <div id="timer">00:00:00</div>
+        <div class="controls">
+            <button id="mainBtn" class="start" onclick="toggleTimer()">Start</button>
+            <button class="reset" onclick="resetTimer()">Reset</button>
+        </div>
+    </div>
+
+    <div class="chart-box">
+        <canvas id="myChart"></canvas>
+    </div>
+
+    <script>
+        let sec = parseInt(localStorage.getItem('studySec')) || 0;
+        let data = JSON.parse(localStorage.getItem('studyData')) || [0,0,0,0,0,0,0];
+        let goal = parseFloat(localStorage.getItem('studyGoal')) || 2;
+        let active = false;
+        let interval;
+
+        function updateDisplay() {
+            let h = Math.floor(sec/3600).toString().padStart(2,'0');
+            let m = Math.floor((sec%3600)/60).toString().padStart(2,'0');
+            let s = (sec%60).toString().padStart(2,'0');
+            document.getElementById('timer').innerText = `${h}:${m}:${s}`;
+        }
+
+        function toggleTimer() {
+            active = !active;
+            let btn = document.getElementById('mainBtn');
+            if(active) {
+                btn.innerText = "Pause"; btn.className = "stop";
+                interval = setInterval(() => { 
+                    sec++; updateDisplay(); 
+                    localStorage.setItem('studySec', sec);
+                    if(sec % 60 === 0) refreshChart(); 
+                }, 1000);
+            } else {
+                btn.innerText = "Start"; btn.className = "start";
+                clearInterval(interval); refreshChart();
+            }
+        }
+
+        function refreshChart() {
+            let day = new Date().getDay();
+            let idx = day === 0 ? 6 : day - 1;
+            data[idx] = parseFloat((sec/3600).toFixed(2));
+            localStorage.setItem('studyData', JSON.stringify(data));
+            chart.data.datasets[0].data = data;
+            chart.data.datasets[0].backgroundColor = data.map(v => v >= goal ? '#f1c40f' : '#4834d4');
+            chart.update();
+        }
+
+        function updateGoal() {
+            goal = document.getElementById('goalInput').value;
+            localStorage.setItem('studyGoal', goal);
+            refreshChart();
+        }
+
+        function resetTimer() {
+            if(confirm("Reset today's time?")) {
+                sec = 0; localStorage.setItem('studySec', 0);
+                updateDisplay(); refreshChart();
+            }
+        }
+
+        const ctx = document.getElementById('myChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], datasets: [{ label: 'Hours', data: data, backgroundColor: '#4834d4', borderRadius: 5 }] },
+            options: { scales: { y: { beginAtZero: true } } }
+        });
+
+        updateDisplay();
+        document.getElementById('goalInput').value = goal;
+        refreshChart();
+    </script>
+</body>
+</html>
